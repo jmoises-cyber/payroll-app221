@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #F0F4F8; padding: 16px; color: #2d3748; }
+
+  /* Header */
+  .header { background: #2B6CB0; border-radius: 10px; padding: 18px 24px; margin-bottom: 16px; display: flex; align-items: center; gap: 12px; }
+  .header h1 { color: #fff; font-size: 1.4rem; }
+  .header p { color: #BEE3F8; font-size: 0.85rem; margin-top: 2px; }
+
+  /* Stat Cards */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+  .stat-card { background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.07); text-align: center; }
+  .stat-label { font-size: 0.75rem; color: #718096; margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  .stat-value { font-size: 1.5rem; font-weight: 700; color: #2B6CB0; }
+  .stat-card.green .stat-value { color: #276749; }
+  .stat-card.orange .stat-value { color: #C05621; }
+  .stat-card.purple .stat-value { color: #553C9A; }
+
+  /* Controls */
+  .controls { display: flex; gap: 10px; margin-bottom: 14px; }
+  .controls input, .controls select {
+    padding: 9px 14px; border: 1.5px solid #E2E8F0; border-radius: 8px;
+    font-size: 0.9rem; outline: none; background: #fff; color: #2d3748;
+  }
+  .controls input { flex: 1; }
+  .controls input:focus, .controls select:focus { border-color: #4299E1; }
+
+  /* Table */
+  .table-wrap { background: #fff; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.07); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  thead th { background: #2B6CB0; color: #fff; padding: 11px 14px; text-align: left; font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.4px; }
+  tbody tr { border-bottom: 1px solid #EDF2F7; transition: background 0.15s; }
+  tbody tr:hover { background: #EBF8FF; }
+  tbody td { padding: 11px 14px; }
+  td.money { font-family: monospace; font-weight: 600; color: #276749; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+  .badge.active { background: #C6F6D5; color: #22543D; }
+  .badge.inactive { background: #FED7D7; color: #742A2A; }
+
+  /* Pagination */
+  .pagination { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: #F7FAFC; border-top: 1px solid #EDF2F7; font-size: 0.85rem; color: #718096; }
+  .page-btns { display: flex; gap: 6px; }
+  .page-btns button { padding: 5px 12px; border: 1.5px solid #E2E8F0; border-radius: 6px; background: #fff; cursor: pointer; font-size: 0.82rem; color: #4A5568; }
+  .page-btns button:hover { background: #EBF8FF; border-color: #4299E1; color: #2B6CB0; }
+  .page-btns button.active { background: #2B6CB0; color: #fff; border-color: #2B6CB0; }
+  .page-btns button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .empty { text-align: center; padding: 40px; color: #A0AEC0; font-size: 0.95rem; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div>
+    <h1>💼 Payroll System — Employee List</h1>
+    <p>Manage and view all active employees</p>
+  </div>
+</div>
+
+<!-- Stat Cards -->
+<div class="stats">
+  <div class="stat-card">
+    <div class="stat-label">Total Employees</div>
+    <div class="stat-value" id="statTotal">—</div>
+  </div>
+  <div class="stat-card green">
+    <div class="stat-label">Total Monthly Gross</div>
+    <div class="stat-value" id="statGross">—</div>
+  </div>
+  <div class="stat-card orange">
+    <div class="stat-label">Average Salary</div>
+    <div class="stat-value" id="statAvg">—</div>
+  </div>
+  <div class="stat-card purple">
+    <div class="stat-label">Departments</div>
+    <div class="stat-value" id="statDepts">—</div>
+  </div>
+</div>
+
+<!-- Controls -->
+<div class="controls">
+  <input type="text" id="searchInput" placeholder="🔍 Search employee by name..." oninput="applyFilters()" />
+  <select id="deptFilter" onchange="applyFilters()">
+    <option value="">All Departments</option>
+  </select>
+</div>
+
+<!-- Table -->
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Employee ID</th>
+        <th>Full Name</th>
+        <th>Department</th>
+        <th>Position</th>
+        <th>Monthly Salary</th>
+        <th>Date Hired</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+  <div class="pagination">
+    <span id="pageInfo">Showing 0 of 0 employees</span>
+    <div class="page-btns">
+      <button id="btnPrev" onclick="changePage(-1)" disabled>← Prev</button>
+      <span id="pageNumbers"></span>
+      <button id="btnNext" onclick="changePage(1)" disabled>Next →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── CONFIG ──────────────────────────────────────────
+  const PAGE_SIZE = 8;
+  let allData = [];
+  let filtered = [];
+  let currentPage = 1;
+
+  // ── FORMAT HELPERS ───────────────────────────────────
+  function fmt(n) {
+    return '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  // ── RETOOL DATA BRIDGE ───────────────────────────────
+  // Retool passes data via window.Retool.subscribe
+  // The query name is "getEmployees" — map it here
+  if (window.Retool) {
+    window.Retool.subscribe(function(model) {
+      if (model && model.getEmployees) {
+        loadData(model.getEmployees);
+      }
+    });
+  } else {
+    // Demo data for preview (remove or keep as fallback)
+    loadData([
+      { id: 'EMP001', name: 'Juan dela Cruz',  department: 'Operations', position: 'Staff',   monthly_salary: 20000, date_hired: '2022-01-15', status: 'active' },
+      { id: 'EMP002', name: 'Maria Santos',    department: 'HR',         position: 'Officer', monthly_salary: 30000, date_hired: '2021-06-01', status: 'active' },
+      { id: 'EMP003', name: 'Pedro Reyes',     department: 'Finance',    position: 'Manager', monthly_salary: 50000, date_hired: '2020-03-10', status: 'active' },
+    ]);
+  }
+
+  // ── LOAD DATA ────────────────────────────────────────
+  function loadData(rows) {
+    // Handle both array-of-objects and Retool column format
+    if (Array.isArray(rows) && rows.length > 0 && typeof rows[0] === 'object' && !Array.isArray(rows[0])) {
+      allData = rows;
+    } else if (rows && rows.id) {
+      // Retool columnar format: { id: [...], name: [...], ... }
+      allData = rows.id.map((_, i) => ({
+        id:             rows.id[i],
+        name:           rows.name[i],
+        department:     rows.department[i],
+        position:       rows.position[i],
+        monthly_salary: rows.monthly_salary[i],
+        date_hired:     rows.date_hired[i],
+        status:         rows.status[i],
+      }));
+    }
+
+    // Populate department filter
+    const depts = [...new Set(allData.map(e => e.department).filter(Boolean))].sort();
+    const sel = document.getElementById('deptFilter');
+    sel.innerHTML = '<option value="">All Departments</option>';
+    depts.forEach(d => {
+      const o = document.createElement('option');
+      o.value = d; o.textContent = d;
+      sel.appendChild(o);
+    });
+
+    applyFilters();
+  }
+
+  // ── FILTER & RENDER ──────────────────────────────────
+  function applyFilters() {
+    const search = document.getElementById('searchInput').value.toLowerCase();
+    const dept   = document.getElementById('deptFilter').value;
+
+    filtered = allData.filter(e => {
+      const matchName = e.name.toLowerCase().includes(search);
+      const matchDept = !dept || e.department === dept;
+      return matchName && matchDept;
+    });
+
+    currentPage = 1;
+    updateStats();
+    renderTable();
+  }
+
+  function updateStats() {
+    const total = allData.length;
+    const gross = allData.reduce((s, e) => s + Number(e.monthly_salary), 0);
+    const avg   = total > 0 ? gross / total : 0;
+    const depts = new Set(allData.map(e => e.department)).size;
+
+    document.getElementById('statTotal').textContent = total;
+    document.getElementById('statGross').textContent = fmt(gross);
+    document.getElementById('statAvg').textContent   = fmt(avg);
+    document.getElementById('statDepts').textContent = depts;
+  }
+
+  function renderTable() {
+    const tbody   = document.getElementById('tableBody');
+    const start   = (currentPage - 1) * PAGE_SIZE;
+    const pageRows = filtered.slice(start, start + PAGE_SIZE);
+    const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+
+    if (pageRows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty">No employees found.</td></tr>`;
+    } else {
+      tbody.innerHTML = pageRows.map(e => `
+        <tr>
+          <td><code>${e.id}</code></td>
+          <td><strong>${e.name}</strong></td>
+          <td>${e.department || '—'}</td>
+          <td>${e.position || '—'}</td>
+          <td class="money">${fmt(e.monthly_salary)}</td>
+          <td>${e.date_hired || '—'}</td>
+          <td><span class="badge ${e.status}">${e.status}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    // Pagination info
+    document.getElementById('pageInfo').textContent =
+      `Showing ${Math.min(start + 1, filtered.length)}–${Math.min(start + PAGE_SIZE, filtered.length)} of ${filtered.length} employee(s)`;
+
+    // Page buttons
+    let btns = '';
+    for (let i = 1; i <= totalPages; i++) {
+      btns += `<button class="${i === currentPage ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`;
+    }
+    document.getElementById('pageNumbers').innerHTML = btns;
+    document.getElementById('btnPrev').disabled = currentPage === 1;
+    document.getElementById('btnNext').disabled = currentPage === totalPages || totalPages === 0;
+  }
+
+  function changePage(dir) { goToPage(currentPage + dir); }
+  function goToPage(p) { currentPage = p; renderTable(); }
+</script>
+</body>
+</html>
